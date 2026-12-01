@@ -1063,7 +1063,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
     state.teacherFocus = false; state.receivedFocusSeq = 0; state.receivedFocusRevision = 0;
     state.receivedFocusActive = false; state.localFocusDismissed = false;
     state.viewTier = 'thumb'; state.studentMetrics = ''; clearTimeout(teacherAutoTimer); state.autoTeacherKey = '4k';
-    leaveSfu();
+    const wasRelay = !!state.sfu?.room; leaveSfu();
+    if (wasRelay && state.role === 'teacher') { setSfuStatus($('sfuToggle')?.checked ? '다음에 수신을 시작하면 고화질 수업(중계 서버)으로 엽니다.' : ''); setTimeout(() => refreshSfuUsage(), 3000); }
     stopSnapshot($('teacherPreview')); stopSnapshot($('studentPreview'));
     $('teacherPreview').hidden = true; play($('teacherPreview'), null);
     releaseTeacherVideo();
@@ -1406,6 +1407,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       item.tier = tier;
       if (item.call && item.sentTier !== tier && send(item.conn,{type:'view-tier',tier})) item.sentTier = tier;
       if (item.lkPub) applySfuTier(item);
+      // The tier is only known after the grid is measured, so refresh the card's label here too.
+      const card = cards.get(item.id); if (card) card.label.textContent = cardStatus(item);
     }
   }
   function togglePin(id) {
@@ -1833,7 +1836,11 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
   async function refreshSfuUsage() {
     if (!$('sfuBattery') || usageBusy || state.role !== 'teacher' || document.visibilityState === 'hidden') return;
     usageBusy = true;
-    try { renderBattery(await sfuRequest({action:'usage', room})); } catch { renderBattery(null); } finally { usageBusy = false; }
+    try {
+      const data = await sfuRequest({action:'usage', room}); renderBattery(data);
+      // Keep the "in relay class" line in step with the battery while the class runs.
+      if (state.media === 'sfu' && state.sfu?.room && data?.usage) setSfuStatus(`고화질 수업 중(중계 서버) · ${usageText(data.usage)}`);
+    } catch { renderBattery(null); } finally { usageBusy = false; }
   }
   refreshSfuUsage();
   // During a relay class the open session keeps counting, so the battery drains live.
